@@ -103,7 +103,8 @@ export default function TransfersPage() {
     queryClient.invalidateQueries({ queryKey: ["books"] });
   };
   const mutate = useMutation({
-    mutationFn: ({ path, body }: { path: string; body: unknown }) => api(path, json(body)),
+    mutationFn: ({ path, body, method = "POST" }: { path: string; body: unknown; method?: "POST" | "PATCH" }) =>
+      api(path, { ...json(body), method }),
     onSuccess: (result: any) => {
       const assignedAccessionNumbers = (result?.accessionChanges || [])
         .map((change: any) => change.destinationAccessionNumber)
@@ -318,7 +319,7 @@ export default function TransfersPage() {
         <CardContent className="space-y-3">
           {acquisitionRows.map((row: any) => <div key={row.item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
             <div><div className="font-medium">{row.book.title}</div><div className="text-sm text-muted-foreground"><Link className="underline" href="/transfers">Request #{row.request.id}</Link> · Qty {row.item.quantity} · {row.item.status}</div></div>
-            <select className="h-9 rounded-md border bg-background px-2" value={row.item.status} onChange={e => mutate.mutate({ path: `/transfers/acquisitions/${row.item.id}`, body: { status: e.target.value } })}>{["QUEUED", "ORDERED", "RECEIVED", "CANCELLED"].map(status => <option key={status}>{status}</option>)}</select>
+            <select aria-label={`Status for ${row.book.title}`} className="h-9 rounded-md border bg-background px-2" value={row.item.status} onChange={e => mutate.mutate({ path: `/transfers/acquisitions/${row.item.id}`, method: "PATCH", body: { status: e.target.value } })}>{["QUEUED", "ORDERED", "RECEIVED", "CANCELLED"].map(status => <option key={status}>{status}</option>)}</select>
           </div>)}
           {!acquisitionRows.length && <p className="text-sm text-muted-foreground">No acquisition items yet.</p>}
         </CardContent>

@@ -53,6 +53,7 @@ const reviewRequest = {
 };
 
 let requestRows: any[] = [pendingRequest];
+let acquisitionRows: any[] = [];
 
 function renderPage(path = "/transfers") {
   const queryClient = new QueryClient({
@@ -77,13 +78,21 @@ describe("TransfersPage withdrawal confirmation", () => {
     vi.clearAllMocks();
     notificationIsRead = false;
     requestRows = [pendingRequest];
+    acquisitionRows = [];
     authState.user = { id: 1, name: "Local Admin", role: "ADMIN", isLocalUser: true };
     apiMocks.getAllLibraries.mockResolvedValue([{ id: 2, name: "Central Library" }]);
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       let body: unknown;
       if (path.endsWith("/transfers/notifications/4/read")) {
         notificationIsRead = true;
+        body = { success: true };
+      } else if (path.startsWith("/api/transfers/acquisitions/")) {
+        const { status } = JSON.parse(String(init?.body));
+        const itemId = Number(path.split("/").at(-1));
+        acquisitionRows = acquisitionRows.map(row =>
+          row.item.id === itemId ? { ...row, item: { ...row.item, status } } : row,
+        );
         body = { success: true };
       } else if (path.startsWith("/api/transfers/catalog")) {
         body = [{
@@ -106,7 +115,7 @@ describe("TransfersPage withdrawal confirmation", () => {
       } else if (path.endsWith("/transfers")) {
         body = requestRows;
       } else if (path.endsWith("/transfers/acquisitions")) {
-        body = [];
+        body = acquisitionRows;
       } else {
         body = { success: true, status: "CANCELLED" };
       }
@@ -208,6 +217,25 @@ describe("TransfersPage withdrawal confirmation", () => {
     await screen.findByRole("heading", { name: heading });
     expect(screen.queryByText("Transfer request #1 needs review")).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url) === "/api/transfers/notifications")).toBe(false);
+  });
+
+  it("updates acquisition queue statuses with PATCH and reloads the saved status", async () => {
+    acquisitionRows = [{
+      item: { id: 55, quantity: 2, status: "QUEUED" },
+      request: { id: 1 },
+      book: { title: "Example Book" },
+    }];
+    renderPage("/transfers/acquisitions");
+
+    const statusSelect = await screen.findByRole("combobox", { name: "Status for Example Book" });
+    await userEvent.selectOptions(statusSelect, "ORDERED");
+
+    await waitFor(() => {
+      const call = vi.mocked(fetch).mock.calls.find(([url]) => String(url) === "/api/transfers/acquisitions/55");
+      expect(call?.[1]?.method).toBe("PATCH");
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ status: "ORDERED" });
+      expect(statusSelect).toHaveValue("ORDERED");
+    });
   });
 
   it("lets an admin choose available sources and queues the unallocated remainder", async () => {
