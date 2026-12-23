@@ -3160,7 +3160,7 @@ export async function registerRoutes(
           priceSource: (c.price != null && c.price > 0) ? 'copy' : 'book',
           status: c.status,
           condition: c.condition || '',
-          ...(showInternalSsn ? { internalSSN: c.internalSSN || '' } : {}),
+          ...(showInternalSsn ? { internalSSN: c.userDefinedSSN || c.internalSSN || '' } : {}),
         };
       });
 

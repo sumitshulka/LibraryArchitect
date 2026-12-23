@@ -298,7 +298,7 @@ describe("ReportsPage fines and revenue export", () => {
           id: 11,
           acquisitionDate: "2026-07-12T11:00:00.000Z",
           barcode: "BC-001",
-          internalSSN: "SYS-001",
+          internalSSN: "CUSTOM-001",
           bookTitle: 'A "quoted" title',
           bookIsbn: "9780000000002",
           author: 'Writer, "W"',
@@ -355,9 +355,9 @@ describe("ReportsPage fines and revenue export", () => {
       '"Acquisition Date","Barcode","Internal SSN","Title","ISBN","Author","Category","Format","Library","Source","Price","Price Source","Status","Condition"',
     );
     expect(csv).toContain(
-      '"2026-07-12","BC-001","SYS-001","A ""quoted"" title","9780000000002","Writer, ""W""","History","HARDCOVER","North, Library","Vendor ""One""","123.45","INVOICE","AVAILABLE","NEW"',
+      '"2026-07-12","BC-001","CUSTOM-001","A ""quoted"" title","9780000000002","Writer, ""W""","History","HARDCOVER","North, Library","Vendor ""One""","123.45","INVOICE","AVAILABLE","NEW"',
     );
-    expect(screen.getByText("SYS-001")).toBeInTheDocument();
+    expect(screen.getByText("CUSTOM-001")).toBeInTheDocument();
     expect(anchorClick).toHaveBeenCalled();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:acquisitions");
   });
@@ -419,7 +419,7 @@ describe("ReportsPage fines and revenue export", () => {
         id: 13,
         acquisitionDate: "2026-07-12T11:00:00.000Z",
         barcode: "BC-003",
-        internalSSN: "SYS-003",
+        internalSSN: "CUSTOM-003",
         bookTitle: "Excel title",
         bookIsbn: "9780000000004",
         author: "Excel author",
@@ -465,7 +465,7 @@ describe("ReportsPage fines and revenue export", () => {
     const rows = XLSX.utils.sheet_to_json(workbook.Sheets.Acquisitions, { header: 1 }) as unknown[][];
 
     expect(rows[0]).toContain("Internal SSN");
-    expect(rows[1][2]).toBe("SYS-003");
+    expect(rows[1][2]).toBe("CUSTOM-003");
     expect(anchorClick).toHaveBeenCalled();
   });
 

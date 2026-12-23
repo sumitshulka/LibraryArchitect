@@ -114,18 +114,34 @@ describe("library access authorization and messages", () => {
 
   it("returns Internal SSNs in acquisitions data only when the organization setting is enabled", async () => {
     currentUser = admin;
-    storageMock.getAllBookCopies.mockResolvedValue([{
-      id: 70,
-      bookId: 170,
-      barcode: "BC-70",
-      internalSSN: "SYS-70",
-      libraryId: 1,
-      acquisitionDate: new Date("2026-07-12T11:00:00.000Z"),
-      acquisitionSource: "Donation",
-      price: null,
-      status: "AVAILABLE",
-      condition: "NEW",
-    }]);
+    storageMock.getAllBookCopies.mockResolvedValue([
+      {
+        id: 70,
+        bookId: 170,
+        barcode: "BC-70",
+        internalSSN: "SYS-70",
+        userDefinedSSN: "CUSTOM-70",
+        libraryId: 1,
+        acquisitionDate: new Date("2026-07-12T11:00:00.000Z"),
+        acquisitionSource: "Donation",
+        price: null,
+        status: "AVAILABLE",
+        condition: "NEW",
+      },
+      {
+        id: 71,
+        bookId: 170,
+        barcode: "BC-71",
+        internalSSN: "SYS-71",
+        userDefinedSSN: null,
+        libraryId: 1,
+        acquisitionDate: new Date("2026-07-12T11:00:00.000Z"),
+        acquisitionSource: "Donation",
+        price: null,
+        status: "AVAILABLE",
+        condition: "NEW",
+      },
+    ]);
     storageMock.getAllBooks.mockResolvedValue([{
       id: 170,
       title: "Acquired title",
@@ -141,7 +157,7 @@ describe("library access authorization and messages", () => {
     expect(response.status).toBe(200);
     const enabledReport = await response.json();
     expect(enabledReport.showInternalSsn).toBe(true);
-    expect(enabledReport.copies[0].internalSSN).toBe("SYS-70");
+    expect(enabledReport.copies.map((copy: { internalSSN: string }) => copy.internalSSN)).toEqual(["CUSTOM-70", "SYS-71"]);
 
     storageMock.getSystemConfig.mockResolvedValue(undefined);
     response = await request("/api/reports/acquisitions");
