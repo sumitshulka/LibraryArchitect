@@ -258,6 +258,30 @@ describe.skipIf(!testDatabaseUrl)("book copy identifiers against PostgreSQL", ()
     expect(await rowsForIdentifier(identifier)).toHaveLength(1);
   });
 
+  it("allows a copy's barcode and user-defined SSN to share the same identifier", async () => {
+    const identifier = `${runId}-barcode-and-ssn`;
+    const copy = await storage.createBookCopy({
+      bookId,
+      libraryId: null,
+      barcode: identifier,
+      internalSSN: null,
+      userDefinedSSN: identifier,
+      status: "AVAILABLE",
+      condition: "GOOD",
+    });
+
+    expect(copy.barcode).toBe(identifier);
+    expect(copy.userDefinedSSN).toBe(identifier);
+    expect(await rowsForIdentifier(identifier)).toEqual([
+      expect.objectContaining({
+        id: copy.id,
+        barcode: identifier,
+        user_defined_ssn: identifier,
+      }),
+    ]);
+    expect((await storage.auditBookCopyIdentifierCollisions()).some((entry) => entry.identifier === identifier)).toBe(false);
+  });
+
   it("persists a changed user-defined SSN on the selected copy", async () => {
     const originalSsn = `${runId}-manual-ssn-before`;
     const replacementSsn = `${runId}-manual-ssn-after`;

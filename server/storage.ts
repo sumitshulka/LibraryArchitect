@@ -223,8 +223,15 @@ function normalizeCopyIdentifier(value: string): string {
 }
 
 function getCopyIdentifiers(copy: Pick<BookCopy, "barcode" | "internalSSN" | "userDefinedSSN">): string[] {
+  const seen = new Set<string>();
   return [copy.barcode, copy.internalSSN, copy.userDefinedSSN]
-    .filter((identifier): identifier is string => Boolean(identifier));
+    .filter((identifier): identifier is string => {
+      if (!identifier) return false;
+      const normalized = normalizeCopyIdentifier(identifier);
+      if (seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    });
 }
 
 function sqlValue(value: unknown) {
@@ -294,15 +301,6 @@ async function runLockedBookCopyWrite(
   return { rowId: undefined, conflictingCopyIds };
 }
 
-function assertNoConflictingIdentifierValues(
-  copy: Pick<BookCopy, "barcode" | "internalSSN" | "userDefinedSSN">,
-) {
-  const normalized = getCopyIdentifiers(copy).map(normalizeCopyIdentifier);
-  if (new Set(normalized).size !== normalized.length) {
-    throw new BookCopyIdentifierConflictError([]);
-  }
-}
-
 async function queryBookCopyIdentifierCollisions(): Promise<BookCopyIdentifierCollision[]> {
   const result = await db.execute(sql`
     WITH identifiers AS (
@@ -327,7 +325,7 @@ async function queryBookCopyIdentifierCollisions(): Promise<BookCopyIdentifierCo
       ) AS occurrences
     FROM identifiers
     GROUP BY lower(identifier)
-    HAVING COUNT(*) > 1
+    HAVING COUNT(DISTINCT copy_id) > 1
     ORDER BY lower(identifier)
   `);
 
@@ -1575,7 +1573,6 @@ export class DBStorage implements IStorage {
   }
 
   async createBookCopy(insertBookCopy: InsertBookCopy): Promise<BookCopy> {
-    assertNoConflictingIdentifierValues(insertBookCopy as BookCopy);
     const identifiers = getCopyIdentifiers(insertBookCopy as BookCopy);
     const requestedValues = sqlIdentifierValues(identifiers);
     const mutation = sql`
@@ -1734,7 +1731,6 @@ export class DBStorage implements IStorage {
       if (!current) return undefined;
 
       const finalCopy = { ...current, ...updateData };
-      assertNoConflictingIdentifierValues(finalCopy);
       const identifiers = getCopyIdentifiers(finalCopy);
       const requestedValues = sqlIdentifierValues(identifiers);
       const setValues = Object.entries(updateData)

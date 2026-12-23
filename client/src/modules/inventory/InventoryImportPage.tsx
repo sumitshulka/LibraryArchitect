@@ -144,10 +144,14 @@ export default function InventoryImportPage() {
   };
 
   const downloadErrors = () => {
-    if (!preview?.errors.length && !result?.errors.length) return;
-    const rows = preview
-      ? [["Sheet", "Row", "Severity", "Message"], ...preview.errors.map((error) => [error.sheet, String(error.row), error.severity, error.message])]
-      : [["Row", "Message"], ...(result?.errors || []).map((error) => [String(error.row), error.message])];
+    const commitErrors = result?.errors || [];
+    const previewErrors = preview?.errors || [];
+    const rows = commitErrors.length > 0
+      ? [["Row", "Message"], ...commitErrors.map((error) => [String(error.row), error.message])]
+      : previewErrors.length > 0
+        ? [["Sheet", "Row", "Severity", "Message"], ...previewErrors.map((error) => [error.sheet, String(error.row), error.severity, error.message])]
+        : null;
+    if (!rows) return;
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
