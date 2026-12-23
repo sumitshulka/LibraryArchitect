@@ -251,13 +251,34 @@ describe.skipIf(!testDatabaseUrl)("book copy identifiers against PostgreSQL", ()
       status: "AVAILABLE",
       condition: "GOOD",
     });
-    const updated = await storage.updateBookCopy(copy.id, {
-      userDefinedSSN: identifier,
-    });
+    const updated = await storage.updateBookCopy(copy.id, { userDefinedSSN: identifier });
 
     expect(updated?.id).toBe(copy.id);
     expect(updated?.userDefinedSSN).toBe(identifier);
     expect(await rowsForIdentifier(identifier)).toHaveLength(1);
+  });
+
+  it("persists a changed user-defined SSN on the selected copy", async () => {
+    const originalSsn = `${runId}-manual-ssn-before`;
+    const replacementSsn = `${runId}-manual-ssn-after`;
+    const copy = await storage.createBookCopy({
+      bookId,
+      libraryId: null,
+      barcode: `${runId}-manual-ssn-barcode`,
+      internalSSN: `${runId}-manual-ssn-system`,
+      userDefinedSSN: originalSsn,
+      status: "AVAILABLE",
+      condition: "GOOD",
+    });
+    const updated = await storage.updateBookCopy(copy.id, { userDefinedSSN: replacementSsn });
+    const previousRows = await rowsForIdentifier(originalSsn);
+    const replacementRows = await rowsForIdentifier(replacementSsn);
+
+    expect(updated?.userDefinedSSN).toBe(replacementSsn);
+    expect(previousRows).toHaveLength(0);
+    expect(replacementRows).toEqual([
+      expect.objectContaining({ id: copy.id, user_defined_ssn: replacementSsn }),
+    ]);
   });
 
   it("allocates copies with integer IDs and generated internal SSNs", async () => {

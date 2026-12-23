@@ -241,9 +241,11 @@ function getLockIdentifiers(identifiers: string[]): string[] {
 
 function identifierCollisionPredicate() {
   return sql`
+    (
     lower(existing.barcode) = lower(requested.identifier)
     OR lower(existing.internal_ssn) = lower(requested.identifier)
     OR lower(existing.user_defined_ssn) = lower(requested.identifier)
+    )
   `;
 }
 
