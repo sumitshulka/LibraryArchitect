@@ -2678,6 +2678,7 @@ export class DBStorage implements IStorage {
       });
     }
     
+    filteredBooks.sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id);
     const total = filteredBooks.length;
     
     const paginatedBooks = filteredBooks.slice(offset, offset + limit);

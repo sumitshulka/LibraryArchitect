@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Barcode from "react-barcode";
@@ -96,6 +96,8 @@ const STATUS_OPTIONS = [
   { value: "IN_TRANSIT", label: "Has In Transit" },
   { value: "ALL_ISSUED", label: "All Copies Issued" },
 ];
+
+const LIBRARY_RESOURCES_PAGE_SIZE = 50;
 
 type StatusFilter = "all" | "AVAILABLE" | "CHECKED_OUT" | "RESERVED" | "DAMAGED" | "LOST" | "IN_TRANSIT";
 
@@ -1573,6 +1575,7 @@ export function LibraryResourcesPage() {
   const [attributeValueIds, setAttributeValueIds] = useState<number[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [resourceOffset, setResourceOffset] = useState(0);
   
   // Sheet state for copy details
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -1592,23 +1595,29 @@ export function LibraryResourcesPage() {
   });
 
   const { data: resourcesData, isLoading, error } = useQuery({
-    queryKey: ["library-resources", libraryId, debouncedQuery, format, category, status, attributeValueIds],
+    queryKey: ["library-resources", libraryId, debouncedQuery, format, category, status, attributeValueIds, resourceOffset],
     queryFn: () => librariesApi.getResources(libraryId, {
       query: debouncedQuery || undefined,
       format: format || undefined,
       category: category || undefined,
       status: status || undefined,
       attributeValueIds: attributeValueIds.length > 0 ? attributeValueIds : undefined,
+      limit: LIBRARY_RESOURCES_PAGE_SIZE,
+      offset: resourceOffset,
     }),
     enabled: libraryId > 0,
   });
 
-  useMemo(() => {
+  useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery);
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  useEffect(() => {
+    setResourceOffset(0);
+  }, [libraryId, debouncedQuery, format, category, status, attributeValueIds]);
 
   const hasActiveFilters = format || category || status;
 
@@ -1777,10 +1786,30 @@ export function LibraryResourcesPage() {
 
         {resourcesData && (
           <>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground" data-testid="text-result-count">
-                Showing {resourcesData.resources.length} of {resourcesData.total} resources
+                Showing {resourcesData.total === 0 ? 0 : resourceOffset + 1}–{resourceOffset + resourcesData.resources.length} of {resourcesData.total} resources
               </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResourceOffset((offset) => Math.max(0, offset - LIBRARY_RESOURCES_PAGE_SIZE))}
+                  disabled={resourceOffset === 0}
+                  data-testid="button-resource-previous-page"
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResourceOffset((offset) => offset + LIBRARY_RESOURCES_PAGE_SIZE)}
+                  disabled={resourceOffset + resourcesData.resources.length >= resourcesData.total}
+                  data-testid="button-resource-next-page"
+                >
+                  Next
+                </Button>
+              </div>
             </div>
 
             {resourcesData.resources.length === 0 ? (
